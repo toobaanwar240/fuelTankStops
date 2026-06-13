@@ -1,10 +1,123 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-  <meta charset="UTF-8">
-  <title>$Title$</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fuel Route Map</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; }
+        #header {
+            background: #1a1a2e;
+            color: white;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        #header h2 { font-size: 16px; }
+        .stats { display: flex; gap: 20px; font-size: 14px; }
+        .stat { text-align: center; }
+        .stat-value { font-size: 18px; font-weight: bold; color: #4fc3f7; }
+        .stat-label { font-size: 11px; color: #aaa; }
+        #map { height: calc(100vh - 70px); width: 100%; }
+        .fuel-popup { font-size: 13px; min-width: 200px; }
+        .fuel-popup h4 { color: #e65100; margin-bottom: 6px; }
+        .fuel-popup table { width: 100%; border-collapse: collapse; }
+        .fuel-popup td { padding: 3px 6px; border-bottom: 1px solid #eee; }
+        .fuel-popup td:first-child { color: #666; font-size: 12px; }
+        .fuel-popup td:last-child { font-weight: bold; text-align: right; }
+    </style>
 </head>
 <body>
-$END$
+    <div id="header">
+        <h2>{{ route.start }} -> {{ route.end }}</h2>
+        <div class="stats">
+            <div class="stat">
+                <div class="stat-value">{{ route.distance_miles }}</div>
+                <div class="stat-label">Miles</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value">{{ route.duration_hours }}h</div>
+                <div class="stat-label">Drive Time</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value">{{ fuel_stops|length }}</div>
+                <div class="stat-label">Fuel Stops</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value">${{ total_cost }}</div>
+                <div class="stat-label">Total Cost</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value">{{ total_gallons }}</div>
+                <div class="stat-label">Gallons</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="map"></div>
+
+    <script>
+        var map = L.map('map').setView([{{ center_lat }}, {{ center_lng }}], 5);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        var routeLine = L.polyline({{ route_coords|safe }}, {
+            color: '#1565C0',
+            weight: 4,
+            opacity: 0.8
+        }).addTo(map);
+
+        var startIcon = L.divIcon({
+            html: '<div style="background:#2e7d32;color:white;padding:4px 8px;border-radius:4px;font-size:12px;font-weight:bold;">▶ Start</div>',
+            className: '',
+            iconAnchor: [30, 10]
+        });
+        L.marker([{{ start_lat }}, {{ start_lng }}], {icon: startIcon})
+         .addTo(map)
+         .bindPopup('<b>Start:</b> {{ route.start }}');
+
+        var endIcon = L.divIcon({
+            html: '<div style="background:#b71c1c;color:white;padding:4px 8px;border-radius:4px;font-size:12px;font-weight:bold;">⏹ End</div>',
+            className: '',
+            iconAnchor: [20, 10]
+        });
+        L.marker([{{ end_lat }}, {{ end_lng }}], {icon: endIcon})
+         .addTo(map)
+         .bindPopup('<b>End:</b> {{ route.end }}');
+
+        var fuelStops = {{ stops_json|safe }};
+        fuelStops.forEach(function(stop) {
+            var icon = L.divIcon({
+                html: '<div style="background:#e65100;color:white;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:12px;border:2px solid white;box-shadow:0 2px 4px rgba(0,0,0,0.3);">' + stop.stop_number + '</div>',
+                className: '',
+                iconAnchor: [13, 13]
+            });
+            L.marker([stop.lat, stop.lng], {icon: icon})
+             .addTo(map)
+             .bindPopup(
+                '<div class="fuel-popup">' +
+                '<h4>Stop #' + stop.stop_number + '</h4>' +
+                '<table>' +
+                '<tr><td>Name</td><td>' + stop.name + '</td></tr>' +
+                '<tr><td>Location</td><td>' + stop.city + ', ' + stop.state + '</td></tr>' +
+                '<tr><td>Price</td><td>$' + stop.price + '/gal</td></tr>' +
+                '<tr><td>Mile Marker</td><td>' + stop.mile_marker + '</td></tr>' +
+                '<tr><td>Gallons</td><td>' + stop.gallons + '</td></tr>' +
+                '<tr><td>Stop Cost</td><td>$' + stop.cost + '</td></tr>' +
+                '</table>' +
+                '</div>'
+             );
+        });
+
+        map.fitBounds(routeLine.getBounds(), {padding: [30, 30]});
+    </script>
 </body>
 </html>
